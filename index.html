@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Hacettepe Haber Harmanlayıcı (No-Python)</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f7f6; padding: 20px; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        h1 { color: #d32f2f; text-align: center; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .btn { display: block; width: 100%; padding: 15px; background: #d32f2f; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold; margin-bottom: 20px; }
+        .btn:hover { background: #b71c1c; }
+        .news-item { border-bottom: 1px solid #eee; padding: 15px 0; display: flex; gap: 15px; }
+        .news-item img { width: 120px; height: 80px; object-fit: cover; border-radius: 5px; }
+        .news-data { flex: 1; }
+        .news-title { font-weight: bold; font-size: 17px; color: #1a73e8; text-decoration: none; }
+        .news-meta { font-size: 12px; color: #888; margin-top: 5px; }
+        #json-output { background: #272822; color: #f8f8f2; padding: 15px; border-radius: 5px; overflow-x: auto; display: none; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Haber Harmanlayıcı (Python-Free)</h1>
+    <p style="text-align: center; color: #666;">Gazete Hacettepe verileri harmanlanıyor...</p>
+    
+    <button class="btn" onclick="haberleriHarmanla()">Haberleri Çek ve JSON Hazırla</button>
+
+    <div id="status"></div>
+    <div id="results"></div>
+    
+    <h3>JSON Çıktısı (Üstveri Seti):</h3>
+    <pre id="json-output"></pre>
+</div>
+
+<script>
+async function haberleriHarmanla() {
+    const resultsDiv = document.getElementById('results');
+    const jsonDiv = document.getElementById('json-output');
+    const status = document.getElementById('status');
+    
+    status.innerHTML = "<i>Bağlanılıyor ve harmanlanıyor...</i>";
+    resultsDiv.innerHTML = '';
+    
+    const targetUrl = "https://gazete.hacettepe.edu.tr/";
+    // Python yerine CORS engelini aşmak için AllOrigins proxy kullanıyoruz
+    const proxy = "https://api.allorigins.win/get?url=" + encodeURIComponent(targetUrl);
+
+    try {
+        const response = await fetch(proxy);
+        const data = await response.json();
+        
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(data.contents, "text/html");
+        const articles = doc.querySelectorAll('article');
+        
+        let harmanlanmisVeri = [];
+
+        articles.forEach(article => {
+            // SENİN ÜSTVERİ SETİN (METADATA)
+            const item = {
+                baslik: article.querySelector('h3.entry-title a')?.innerText || "Başlık Yok",
+                link: article.querySelector('h3.entry-title a')?.href || "#",
+                ozet: article.querySelector('div.entry-content p')?.innerText || "Özet bulunamadı",
+                tarih: article.querySelector('time.entry-date')?.innerText || "Tarih Yok",
+                gorsel: article.querySelector('img.attachment-post-thumbnail')?.src || "https://via.placeholder.com/120x80"
+            };
+            
+            if(item.baslik !== "Başlık Yok") {
+                harmanlanmisVeri.push(item);
+                
+                // Ekrana Görsel Olarak Bas
+                resultsDiv.innerHTML += `
+                    <div class="news-item">
+                        <img src="${item.gorsel}">
+                        <div class="news-data">
+                            <a href="${item.link}" class="news-title" target="_blank">${item.baslik}</a>
+                            <div class="news-meta">📅 ${item.tarih}</div>
+                            <div class="news-summary" style="font-size:14px; color:#444;">${item.ozet}</div>
+                        </div>
+                    </div>
+                `;
+            }
+        });
+
+        // JSON Çıktısını Hazırla
+        jsonDiv.style.display = 'block';
+        jsonDiv.textContent = JSON.stringify(harmanlanmisVeri, null, 4);
+        status.innerHTML = "<b>Başarıyla harmanlandı!</b>";
+
+    } catch (error) {
+        status.innerHTML = "<b style='color:red;'>Hata: " + error.message + "</b>";
+    }
+}
+</script>
+
+</body>
+</html>
